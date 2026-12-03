@@ -1,0 +1,16 @@
+[
+    {
+        "id": 1,
+        "nama": "Dompet",
+        "lokasi": "Depan Perpustakaan",
+        "kata_kunci": ["hitam", "kulit", "kartu mahasiswa"],
+        "jenis": ["Barang"]
+    },
+    {
+        "id": 2,
+        "nama": "Uang",
+        "lokasi": "Gedung A",
+        "kata_kunci": ["uang", "pecahan 50 ribu"],
+        "jenis": ["Uang"]
+    }
+]
