@@ -1,0 +1,23 @@
+[
+    {
+        "id": 101,
+        "nama": "Dompet Hitam",
+        "lokasi": "Perpustakaan",
+        "kata_kunci": ["hitam", "kulit", "kartu identitas"],
+        "jenis": ["Barang"]
+    },
+    {
+        "id": 102,
+        "nama": "Sejumlah Uang",
+        "lokasi": "Gedung A",
+        "kata_kunci": ["uang", "pecahan 50 ribu"],
+        "jenis": ["Uang"]
+    },
+    {
+        "id": 103,
+        "nama": "Tas Kuliah",
+        "lokasi": "Gedung B",
+        "kata_kunci": ["biru", "resleting"],
+        "jenis": ["Barang"]
+    }
+]
