@@ -5,13 +5,14 @@
 #include <algorithm>
 #include <cctype>
 #include <cmath>
+#include <filesystem>
 #include "json.hpp"
 
 using namespace std;
 using json = nlohmann::json;
+namespace fs = std::filesystem;
 
 struct MatchResult {
-    int lostId;
     int foundId;
     double score;
     double nameScore;
@@ -78,7 +79,11 @@ double levenshteinSimilarity(string a, string b) {
 vector<string> getWords(const json& values) {
     vector<string> words;
 
+    if (!values.is_array()) return words;
+
     for (const auto& value : values) {
+        if (!value.is_string()) continue;
+
         string text = normalize(value.get<string>());
         string word = "";
 
@@ -127,27 +132,27 @@ double jaccardSimilarity(
 }
 
 double calculateScore(
-    const json& lost,
+    const json& search,
     const json& found,
     MatchResult& result
 ) {
     result.nameScore = levenshteinSimilarity(
-        lost.value("nama", ""),
+        search.value("nama", ""),
         found.value("nama", "")
     );
 
     result.locationScore = levenshteinSimilarity(
-        lost.value("lokasi", ""),
+        search.value("lokasi", ""),
         found.value("lokasi", "")
     );
 
     result.keywordScore = jaccardSimilarity(
-        getWords(lost.value("kata_kunci", json::array())),
+        getWords(search.value("kata_kunci", json::array())),
         getWords(found.value("kata_kunci", json::array()))
     );
 
     result.typeScore = jaccardSimilarity(
-        getWords(lost.value("jenis", json::array())),
+        getWords(search.value("jenis", json::array())),
         getWords(found.value("jenis", json::array()))
     );
 
@@ -161,39 +166,53 @@ double calculateScore(
 }
 
 int main() {
-    ifstream lostFile("data/lost_items.json");
-    ifstream foundFile("data/found_items.json");
+    string basePath = "D:/Tugas Kuliah/S1/Pemdas/LostAndFound/data/";
 
-    if (!lostFile.is_open() || !foundFile.is_open()) {
-        cerr << "Gagal membuka file JSON!" << endl;
+    ifstream searchFile(basePath + "search_input.json");
+    ifstream foundFile(basePath + "found_items.json");
+
+    if (!searchFile.is_open()) {
+        cerr << "Gagal membuka file search_input.json!" << endl;
         return 1;
     }
 
-    json lostItems;
+    if (!foundFile.is_open()) {
+        cerr << "Gagal membuka file found_items.json!" << endl;
+        return 1;
+    }
+
+    json search;
     json foundItems;
 
     try {
-        lostFile >> lostItems;
+        searchFile >> search;
         foundFile >> foundItems;
     } catch (const exception& e) {
         cerr << "Kesalahan JSON: " << e.what() << endl;
         return 1;
     }
 
+    if (!search.is_object() || !foundItems.is_array()) {
+        cerr << "Format JSON tidak sesuai!" << endl;
+        return 1;
+    }
+
     vector<MatchResult> results;
 
-    for (const auto& lost : lostItems) {
-        for (const auto& found : foundItems) {
-            MatchResult result{};
+    for (const auto& found : foundItems) {
+        MatchResult result{};
 
-            result.lostId = lost.at("id").get<int>();
+        try {
             result.foundId = found.at("id").get<int>();
+        } catch (const exception& e) {
+            cerr << "ID barang tidak valid!" << endl;
+            continue;
+        }
 
-            calculateScore(lost, found, result);
+        calculateScore(search, found, result);
 
-            if (result.score >= 65) {
-                results.push_back(result);
-            }
+        if (result.score >= 65) {
+            results.push_back(result);
         }
     }
 
@@ -207,34 +226,72 @@ int main() {
 
     json output = json::array();
 
-    for (const auto& result : results) {
-        output.push_back({
-            {"lost_id", result.lostId},
-            {"found_id", result.foundId},
-            {"score", round(result.score * 100) / 100},
-            {"details", {
-                {"name", round(result.nameScore * 100) / 100},
-                {"location", round(result.locationScore * 100) / 100},
-                {"keywords", round(result.keywordScore * 100) / 100},
-                {"type", round(result.typeScore * 100) / 100}
-            }},
-            {"status", result.score >= 80 ? "high_match" : "candidate"}
-        });
-    }
+int limit = min(5, (int)results.size());
 
-    ofstream outputFile("data/match_results.json");
+for (int i = 0; i < limit; i++) {
+    const auto& result = results[i];
+
+    output.push_back({
+        {"rank", i + 1},
+        {"found_id", result.foundId},
+        {"score", round(result.score * 100) / 100},
+        {"details", {
+            {"name", round(result.nameScore * 100) / 100},
+            {"location", round(result.locationScore * 100) / 100},
+            {"keywords", round(result.keywordScore * 100) / 100},
+            {"type", round(result.typeScore * 100) / 100}
+        }},
+        {"status", result.score >= 80 ? "high_match" : "candidate"}
+    });
+}
+
+    ofstream outputFile(basePath + "match_result.json");
 
     if (!outputFile.is_open()) {
-        cerr << "Gagal menyimpan hasil!" << endl;
+        cerr << "Gagal menyimpan hasil ke match_result.json!" << endl;
         return 1;
     }
 
     outputFile << output.dump(4);
     outputFile.close();
 
-    cout << "Auto-Match selesai!" << endl;
-    cout << "Jumlah kandidat: " << results.size() << endl;
-    cout << "Hasil disimpan di data/match_results.json" << endl;
+    cout << "\nAuto-Match selesai!" << endl;
+cout << "Peringkat Barang dengan Kecocokan Tertinggi" << endl;
+cout << "========================================" << endl;
 
-    return 0;
+if (results.empty()) {
+    cout << "Tidak ditemukan barang yang cocok." << endl;
+} else {
+    for (int i = 0; i < limit; i++) {
+        cout << "\nPeringkat " << i + 1 << endl;
+        cout << "ID Barang    : " << results[i].foundId << endl;
+        cout << "Skor Match   : "
+             << round(results[i].score * 100) / 100
+             << "%" << endl;
+
+        cout << "Nama         : "
+             << round(results[i].nameScore * 100) / 100
+             << "%" << endl;
+
+        cout << "Lokasi       : "
+             << round(results[i].locationScore * 100) / 100
+             << "%" << endl;
+
+        cout << "Kata Kunci   : "
+             << round(results[i].keywordScore * 100) / 100
+             << "%" << endl;
+
+        cout << "Jenis        : "
+             << round(results[i].typeScore * 100) / 100
+             << "%" << endl;
+
+        cout << "Status       : "
+             << (results[i].score >= 80 ? "High Match" : "Candidate")
+             << endl;
+    }
+}
+
+cout << "\nHasil disimpan di data/match_result.json" << endl;
+
+return 0;
 }
