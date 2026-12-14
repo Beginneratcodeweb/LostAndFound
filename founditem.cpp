@@ -10,7 +10,6 @@ using json = nlohmann::json;
 void addFoundItem() {
     FoundItem item;
 
-    // Membaca data JSON yang sudah tersimpan
     ifstream inputFile("data/founditem.json");
     json data = json::array();
 
@@ -24,8 +23,7 @@ void addFoundItem() {
         inputFile.close();
     }
 
-    // Membuat ID laporan
-    item.id = "F" + to_string(data.size() + 1);
+    item.id = "F" + to_string(data.size() + 1) + "L";
 
     cin.ignore(numeric_limits<streamsize>::max(), '\n');
 
