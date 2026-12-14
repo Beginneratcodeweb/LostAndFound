@@ -51,6 +51,7 @@ void addFoundItem() {
 
     json newItem = {
         {"id", item.id},
+        {"category", item.category},
         {"description", item.description},
         {"image", item.image},
         {"found_location", item.found_location},
