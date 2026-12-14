@@ -1,41 +1,62 @@
-#include "mainlostitem.h"
+
+#include <iostream>
+#include <string>
 #include <fstream>
 #include <limits>
-#include <json.hpp>
+#include <nlohmann/json.hpp>
 
 using namespace std;
 using json = nlohmann::json;
 
+struct LostItem {
+    string id;
+    string name;
+    string description;
+    string image;
+    string clue;
+    string owner_name;
+};
+
 void addLostItem() {
+
     LostItem item;
 
-    ifstream inputFile("lost_items.json");
+    ifstream inputFile("data/lostitem.json");
+
     json data = json::array();
 
     if (inputFile.is_open()) {
-        inputFile >> data;
+        try {
+            inputFile >> data;
+        }
+        catch (...) {
+            data = json::array();
+        }
+
         inputFile.close();
     }
 
-    item.id = "L" + to_string(data.size() + 1); "F";
+    item.id = "L" + to_string(data.size() + 1);
 
     cin.ignore(numeric_limits<streamsize>::max(), '\n');
 
-    cout << "\n=== LAPORAN BARANG HILANG ===" << endl;
+    cout << "\n================================\n";
+    cout << "       LAPORAN BARANG HILANG\n";
+    cout << "================================\n";
 
-    cout << "Nama Barang: ";
+    cout << "Nama pelapor       : ";
     getline(cin, item.name);
-    
-    cout << "Deskripsi barang: ";
+
+    cout << "Deskripsi barang   : ";
     getline(cin, item.description);
 
-    cout << "Gambar barang (path): ";
+    cout << "Gambar barang      : ";
     getline(cin, item.image);
 
-    cout << "Clue / petunjuk: ";
+    cout << "Clue / petunjuk    : ";
     getline(cin, item.clue);
 
-    cout << "Nama pemilik: ";
+    cout << "Nama pemilik       : ";
     getline(cin, item.owner_name);
 
     json newItem = {
@@ -49,15 +70,20 @@ void addLostItem() {
 
     data.push_back(newItem);
 
-    ofstream outputFile("lost_items.json");
+    ofstream outputFile("data/lostitem.json");
 
     if (outputFile.is_open()) {
+
         outputFile << data.dump(4);
+
         outputFile.close();
 
-        cout << "\nLaporan berhasil disimpan!" << endl;
+        cout << "\nLaporan berhasil disimpan!\n";
         cout << "ID Laporan: " << item.id << endl;
+
     } else {
-        cout << "\nGagal menyimpan laporan!" << endl;
+
+        cout << "\nGagal menyimpan laporan!\n";
+
     }
 }
