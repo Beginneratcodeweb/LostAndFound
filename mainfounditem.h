@@ -8,6 +8,7 @@ using namespace std;
 
 struct FoundItem {
     string id;
+    string category;
     string description;
     string image;
     string found_location;
