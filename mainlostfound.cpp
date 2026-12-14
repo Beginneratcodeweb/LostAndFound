@@ -1,6 +1,6 @@
 
 #include "mainlostitem.h"
-#include "founditem.h"
+#include "mainfounditem.h"
 #include <iostream>
 
 using namespace std;
