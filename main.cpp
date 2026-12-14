@@ -17,7 +17,7 @@ void showMainMenu(AccountManager& accountManager) {
         cout << "\n================================\n";
         cout << "          LOST & FOUND          \n";
         cout << "================================\n";
-        cout << "Selamat datang, "a
+        cout << "Selamat datang, "
              << accountManager.getCurrentUser().fullName << "!\n";
         cout << "--------------------------------\n";
         cout << "1. Laporan Barang Hilang\n";
