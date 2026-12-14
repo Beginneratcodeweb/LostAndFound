@@ -18,7 +18,7 @@ void addLostItem() {
         inputFile.close();
     }
 
-    item.id = "L" + to_string(data.size() + 1) "F";
+    item.id = "L" + to_string(data.size() + 1) + "F";
 
     cin.ignore(numeric_limits<streamsize>::max(), '\n');
 
