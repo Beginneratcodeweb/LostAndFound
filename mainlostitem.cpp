@@ -1,5 +1,4 @@
-
-#include "lost_item.h"
+#include "mainlostitem.h"
 #include <iostream>
 
 using namespace std;
