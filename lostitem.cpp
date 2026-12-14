@@ -1,8 +1,7 @@
-
 #include "mainlostitem.h"
 #include <fstream>
 #include <limits>
-#include <nlohmann/json.hpp>
+#include <json.hpp>
 
 using namespace std;
 using json = nlohmann::json;
@@ -18,7 +17,7 @@ void addLostItem() {
         inputFile.close();
     }
 
-    item.id = "L" + to_string(data.size() + 1) + "F";
+    item.id = "L" + to_string(data.size() + 1); "F";
 
     cin.ignore(numeric_limits<streamsize>::max(), '\n');
 
