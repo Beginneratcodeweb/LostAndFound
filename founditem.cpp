@@ -31,6 +31,9 @@ void addFoundItem() {
     cout << "     LAPORAN BARANG DITEMUKAN\n";
     cout << "================================\n";
 
+    cout << "Jenis barang           : ";
+    getline(cin, item.category);
+
     cout << "Deskripsi barang       : ";
     getline(cin, item.description);
 
