@@ -1,4 +1,3 @@
-
 #include "mainfounditem.h"
 #include <fstream>
 #include <limits>
