@@ -18,7 +18,7 @@ void showMenu(const AccountManager& accountManager) {
         std::cout << "2. Login with another account\n";
         std::cout << "3. View active account info\n";
         std::cout << "4. Logout\n";
-        std::cout << "0. Exit\n";
+        std::cout << "0. Exitt\n";
     } else {
         std::cout << "Status : Not logged in\n";
         std::cout << "1. Register\n";
