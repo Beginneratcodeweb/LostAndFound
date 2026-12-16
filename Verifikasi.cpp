@@ -2,7 +2,6 @@
 #include <string>
 using namespace std;
 
-// DATA BARANG YANG DIINPUT PENEMU
 struct Barang {
     string nama;
     string lokasi;
@@ -13,7 +12,6 @@ struct Barang {
     string nomorWA;
 };
 
-// DATA KLAIM PEMILIK
 struct Pemilik {
     string nama;
     string lokasi;
@@ -25,7 +23,6 @@ struct Pemilik {
     string buktiPembelian;
 };
 
-// FUNGSI TAHAP 1
 bool verifikasiTahap1(Barang b, Pemilik p) {
 
     cout << "\n=== TAHAP 1: INFORMASI DASAR ===\n";
@@ -43,7 +40,6 @@ bool verifikasiTahap1(Barang b, Pemilik p) {
     return false;
 }
 
-// FUNGSI TAHAP 2
 bool verifikasiTahap2(Barang b, Pemilik p) {
 
     cout << "\n=== TAHAP 2: IDENTITAS KHUSUS ===\n";
@@ -62,7 +58,6 @@ bool verifikasiTahap2(Barang b, Pemilik p) {
     return false;
 }
 
-// FUNGSI TAHAP 3
 bool verifikasiTahap3(Pemilik p) {
 
     cout << "\n=== TAHAP 3: BUKTI KEPEMILIKAN ===\n";
@@ -79,7 +74,6 @@ bool verifikasiTahap3(Pemilik p) {
     return false;
 }
 
-// PROGRAM UTAMA
 int main() {
 
     Barang b;
