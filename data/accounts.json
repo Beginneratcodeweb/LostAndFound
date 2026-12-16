@@ -1,0 +1,9 @@
+[
+  {
+    "username": "admin",
+    "password": "admin",
+    "fullName": "admin",
+    "contact": "08123456789",
+    "isVerified": false
+  }
+]
