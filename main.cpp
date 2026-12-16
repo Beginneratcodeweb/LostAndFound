@@ -1,159 +1,90 @@
-#include <iostream>
-#include <string>
-#include <limits>
 #include "account.h"
-
-using namespace std;
+#include <iostream>
+#include <limits>
+#include <string>
 
 void clearInputBuffer() {
-    cin.clear();
-    cin.ignore(numeric_limits<streamsize>::max(), '\n');
+    std::cin.clear();
+    std::cin.ignore(std::numeric_limits<std::streamsize>::max(), '\n');
 }
 
-void showMainMenu(AccountManager& accountManager) {
-    int choice;
-
-    do {
-        cout << "\n================================\n";
-        cout << "          LOST & FOUND          \n";
-        cout << "================================\n";
-        cout << "Selamat datang, "
-             << accountManager.getCurrentUser().fullName << "!\n";
-        cout << "--------------------------------\n";
-        cout << "1. Laporan Barang Hilang\n";
-        cout << "2. Laporan Barang Ditemukan\n";
-        cout << "3. Auto-Match Barang\n";
-        cout << "4. Logout\n";
-        cout << "0. Keluar Program\n";
-        cout << "--------------------------------\n";
-        cout << "Pilih menu: ";
-
-        if (!(cin >> choice)) {
-            clearInputBuffer();
-            cout << "Input harus berupa angka.\n";
-            continue;
-        }
-
-        switch (choice) {
-            case 1:
-                cout << "\nModul laporan barang hilang belum diintegrasikan.\n";
-                break;
-
-            case 2:
-                cout << "\nModul laporan barang ditemukan belum diintegrasikan.\n";
-                break;
-
-            case 3:
-                cout << "\nModul Auto-Match belum diintegrasikan.\n";
-                break;
-
-            case 4:
-                accountManager.logout();
-                cout << "\nBerhasil logout.\n";
-                return;
-
-            case 0:
-                cout << "\nProgram selesai.\n";
-                exit(0);
-
-            default:
-                cout << "\nPilihan tidak valid.\n";
-        }
-
-    } while (true);
-}
-
-void registerMenu(AccountManager& accountManager) {
-    string username, password, fullName, contact;
-
-    clearInputBuffer();
-
-    cout << "\n========== REGISTRASI ==========\n";
-
-    cout << "Nama lengkap: ";
-    getline(cin, fullName);
-
-    cout << "Username: ";
-    getline(cin, username);
-
-    cout << "Password: ";
-    getline(cin, password);
-
-    cout << "Kontak: ";
-    getline(cin, contact);
-
-    AuthResult result = accountManager.registerAccount(
-        username, password, fullName, contact
-    );
-
-    cout << "\n" << result.message << endl;
-
-    if (result.success) {
-        showMainMenu(accountManager);
+void showMenu(const AccountManager& accountManager) {
+    std::cout << "\n=== ACCOUNT MODULE TEST ===\n";
+    if (accountManager.isLoggedIn()) {
+        UserAccount user = accountManager.getCurrentUser();
+        std::cout << "Status : Logged in as @" << user.username
+                  << " (" << user.fullName << ")\n";
+        std::cout << "1. Register new account\n";
+        std::cout << "2. Login with another account\n";
+        std::cout << "3. View active account info\n";
+        std::cout << "4. Logout\n";
+        std::cout << "0. Exit\n";
+    } else {
+        std::cout << "Status : Not logged in\n";
+        std::cout << "1. Register\n";
+        std::cout << "2. Login\n";
+        std::cout << "0. Exit\n";
     }
-}
-
-void loginMenu(AccountManager& accountManager) {
-    string username, password;
-
-    clearInputBuffer();
-
-    cout << "\n============ LOGIN ============\n";
-
-    cout << "Username: ";
-    getline(cin, username);
-
-    cout << "Password: ";
-    getline(cin, password);
-
-    AuthResult result = accountManager.login(username, password);
-
-    cout << "\n" << result.message << endl;
-
-    if (result.success) {
-        showMainMenu(accountManager);
-    }
+    std::cout << "Choose menu: ";
 }
 
 int main() {
-    AccountManager accountManager("data/accounts.csv");
+    AccountManager accountManager("data/accounts.json");
+    int choice = -1;
 
-    int choice;
+    while (true) {
+        showMenu(accountManager);
 
-    do {
-        cout << "\n================================\n";
-        cout << "          LOST & FOUND          \n";
-        cout << "================================\n";
-        cout << "1. Registrasi\n";
-        cout << "2. Login\n";
-        cout << "0. Keluar\n";
-        cout << "--------------------------------\n";
-        cout << "Pilih menu: ";
-
-        if (!(cin >> choice)) {
+        if (!(std::cin >> choice)) {
+            std::cout << "Invalid input. Please enter a number.\n";
             clearInputBuffer();
-            cout << "\nInput harus berupa angka.\n";
             continue;
         }
+        clearInputBuffer(); // Buang sisa newline sebelum std::getline
 
-        switch (choice) {
-            case 1:
-                registerMenu(accountManager);
-                break;
+        if (choice == 0) {
+            std::cout << "Exiting program...\n";
+            break;
+        } else if (choice == 1) {
+            std::string username, password, fullName, contact;
 
-            case 2:
-                loginMenu(accountManager);
-                break;
+            std::cout << "\n--- Register ---\n";
+            std::cout << "Username  : ";
+            std::getline(std::cin, username);
+            std::cout << "Password  : ";
+            std::getline(std::cin, password);
+            std::cout << "Full Name : ";
+            std::getline(std::cin, fullName);
+            std::cout << "Contact   : ";
+            std::getline(std::cin, contact);
 
-            case 0:
-                cout << "\nProgram selesai.\n";
-                break;
+            AuthResult res = accountManager.registerAccount(username, password, fullName, contact);
+            std::cout << (res.success ? "[SUCCESS] " : "[FAILED]  ") << res.message << "\n";
+        } else if (choice == 2) {
+            std::string username, password;
 
-            default:
-                cout << "\nPilihan tidak valid.\n";
+            std::cout << "\n--- Login ---\n";
+            std::cout << "Username : ";
+            std::getline(std::cin, username);
+            std::cout << "Password : ";
+            std::getline(std::cin, password);
+
+            AuthResult res = accountManager.login(username, password);
+            std::cout << (res.success ? "[SUCCESS] " : "[FAILED]  ") << res.message << "\n";
+        } else if (choice == 3 && accountManager.isLoggedIn()) {
+            UserAccount user = accountManager.getCurrentUser();
+            std::cout << "\n--- Active Account ---\n";
+            std::cout << "Username  : " << user.username << "\n";
+            std::cout << "Full Name : " << user.fullName << "\n";
+            std::cout << "Contact   : " << user.contact << "\n";
+            std::cout << "Verified  : " << (user.isVerified ? "Yes" : "No") << "\n";
+        } else if (choice == 4 && accountManager.isLoggedIn()) {
+            accountManager.logout();
+            std::cout << "[INFO] Logged out successfully.\n";
+        } else {
+            std::cout << "Unknown menu option.\n";
         }
-
-    } while (choice != 0);
+    }
 
     return 0;
 }

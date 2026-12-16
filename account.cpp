@@ -1,16 +1,11 @@
 #include "account.h"
-#include <algorithm>
+
 #include <cctype>
 #include <filesystem>
 #include <fstream>
 #include <sstream>
 
 namespace fs = std::filesystem;
-
-AccountManager::AccountManager(const std::string& accountFilePath)
-    : filePath(accountFilePath) {
-    loadAccounts();
-}
 
 std::string AccountManager::trim(const std::string& str) {
     size_t start = 0;
@@ -26,50 +21,175 @@ std::string AccountManager::trim(const std::string& str) {
     return str.substr(start, end - start);
 }
 
-bool AccountManager::containsDelimiter(const std::string& str, char delimiter) {
-    return str.find(delimiter) != std::string::npos ||
-           str.find('\n') != std::string::npos ||
-           str.find('\r') != std::string::npos;
+std::string AccountManager::escapeJson(const std::string& str) {
+    std::string escaped;
+    escaped.reserve(str.size());
+
+    for (char c : str) {
+        switch (c) {
+            case '"':  escaped += "\\\""; break;
+            case '\\': escaped += "\\\\"; break;
+            case '\n': escaped += "\\n";  break;
+            case '\r': escaped += "\\r";  break;
+            case '\t': escaped += "\\t";  break;
+            default:   escaped += c;      break;
+        }
+    }
+
+    return escaped;
+}
+
+bool AccountManager::extractJsonString(const std::string& block, const std::string& key, std::string& out) {
+    std::string searchKey = "\"" + key + "\"";
+    size_t keyPos = block.find(searchKey);
+    if (keyPos == std::string::npos) {
+        return false;
+    }
+
+    size_t colonPos = block.find(':', keyPos + searchKey.size());
+    if (colonPos == std::string::npos) {
+        return false;
+    }
+
+    size_t quoteStart = block.find('"', colonPos + 1);
+    if (quoteStart == std::string::npos) {
+        return false;
+    }
+
+    std::string value;
+    bool escaping = false;
+
+    for (size_t i = quoteStart + 1; i < block.size(); ++i) {
+        char c = block[i];
+        if (escaping) {
+            switch (c) {
+                case '"':  value += '"';  break;
+                case '\\': value += '\\'; break;
+                case 'n':  value += '\n'; break;
+                case 'r':  value += '\r'; break;
+                case 't':  value += '\t'; break;
+                default:   value += c;    break;
+            }
+            escaping = false;
+        } else {
+            if (c == '\\') {
+                escaping = true;
+            } else if (c == '"') {
+                out = value;
+                return true;
+            } else {
+                value += c;
+            }
+        }
+    }
+
+    return false;
+}
+
+bool AccountManager::extractJsonBool(const std::string& block, const std::string& key, bool& out) {
+    std::string searchKey = "\"" + key + "\"";
+    size_t keyPos = block.find(searchKey);
+    if (keyPos == std::string::npos) {
+        return false;
+    }
+
+    size_t colonPos = block.find(':', keyPos + searchKey.size());
+    if (colonPos == std::string::npos) {
+        return false;
+    }
+
+    size_t valStart = colonPos + 1;
+    while (valStart < block.size() && std::isspace(static_cast<unsigned char>(block[valStart]))) {
+        ++valStart;
+    }
+
+    if (block.compare(valStart, 4, "true") == 0) {
+        out = true;
+        return true;
+    }
+    if (block.compare(valStart, 5, "false") == 0) {
+        out = false;
+        return true;
+    }
+
+    return false;
+}
+
+AccountManager::AccountManager(const std::string& storageFile) : filePath(storageFile) {
+    loadAccounts();
 }
 
 bool AccountManager::loadAccounts() {
     accounts.clear();
-
-    if (!fs::exists(filePath)) {
-        return true; // File will be created when the first account is registered
-    }
 
     std::ifstream file(filePath);
     if (!file.is_open()) {
         return false;
     }
 
-    std::string line;
-    while (std::getline(file, line)) {
-        line = trim(line);
-        if (line.empty()) {
-            continue;
+    std::ostringstream buffer;
+    buffer << file.rdbuf();
+    std::string content = buffer.str();
+    file.close();
+
+    if (trim(content).empty()) {
+        return true;
+    }
+
+    size_t pos = 0;
+    while (pos < content.size()) {
+        size_t objStart = content.find('{', pos);
+        if (objStart == std::string::npos) {
+            break;
         }
 
-        std::stringstream ss(line);
-        std::string username, password, fullName, contact, verifiedStr;
+        int depth = 0;
+        bool inString = false;
+        bool escaping = false;
+        size_t objEnd = std::string::npos;
 
-        if (!std::getline(ss, username, ',')) continue;
-        if (!std::getline(ss, password, ',')) continue;
-        if (!std::getline(ss, fullName, ',')) continue;
-        if (!std::getline(ss, contact, ',')) continue;
-        std::getline(ss, verifiedStr, ',');
+        for (size_t i = objStart; i < content.size(); ++i) {
+            char c = content[i];
+            if (inString) {
+                if (escaping) {
+                    escaping = false;
+                } else if (c == '\\') {
+                    escaping = true;
+                } else if (c == '"') {
+                    inString = false;
+                }
+            } else {
+                if (c == '"') {
+                    inString = true;
+                } else if (c == '{') {
+                    ++depth;
+                } else if (c == '}') {
+                    --depth;
+                    if (depth == 0) {
+                        objEnd = i;
+                        break;
+                    }
+                }
+            }
+        }
 
+        if (objEnd == std::string::npos) {
+            break;
+        }
+
+        std::string block = content.substr(objStart, objEnd - objStart + 1);
         UserAccount acc;
-        acc.username = trim(username);
-        acc.password = password;
-        acc.fullName = trim(fullName);
-        acc.contact = trim(contact);
-        acc.isVerified = (trim(verifiedStr) == "1");
+        bool hasUser = extractJsonString(block, "username", acc.username);
+        bool hasPass = extractJsonString(block, "password", acc.password);
+        extractJsonString(block, "fullName", acc.fullName);
+        extractJsonString(block, "contact", acc.contact);
+        extractJsonBool(block, "isVerified", acc.isVerified);
 
-        if (!acc.username.empty()) {
+        if (hasUser && hasPass && !acc.username.empty()) {
             accounts.push_back(acc);
         }
+
+        pos = objEnd + 1;
     }
 
     return true;
@@ -78,7 +198,8 @@ bool AccountManager::loadAccounts() {
 bool AccountManager::saveAccounts() const {
     fs::path pathObj(filePath);
     if (pathObj.has_parent_path() && !pathObj.parent_path().empty()) {
-        fs::create_directories(pathObj.parent_path());
+        std::error_code ec;
+        fs::create_directories(pathObj.parent_path(), ec);
     }
 
     std::ofstream file(filePath, std::ios::trunc);
@@ -86,52 +207,60 @@ bool AccountManager::saveAccounts() const {
         return false;
     }
 
-    for (const auto& acc : accounts) {
-        file << acc.username << ","
-             << acc.password << ","
-             << acc.fullName << ","
-             << acc.contact << ","
-             << (acc.isVerified ? "1" : "0") << "\n";
+    file << "[\n";
+    for (size_t i = 0; i < accounts.size(); ++i) {
+        const UserAccount& acc = accounts[i];
+        file << "  {\n";
+        file << "    \"username\": \"" << escapeJson(acc.username) << "\",\n";
+        file << "    \"password\": \"" << escapeJson(acc.password) << "\",\n";
+        file << "    \"fullName\": \"" << escapeJson(acc.fullName) << "\",\n";
+        file << "    \"contact\": \"" << escapeJson(acc.contact) << "\",\n";
+        file << "    \"isVerified\": " << (acc.isVerified ? "true" : "false") << "\n";
+        file << "  }";
+        if (i + 1 < accounts.size()) {
+            file << ",";
+        }
+        file << "\n";
     }
+    file << "]\n";
 
+    file.close();
     return true;
 }
 
-bool AccountManager::isUsernameTaken(const std::string& username) const {
-    std::string target = trim(username);
-    for (const auto& acc : accounts) {
-        if (acc.username == target) {
-            return true;
+int AccountManager::findAccountIndex(const std::string& username) const {
+    for (size_t i = 0; i < accounts.size(); ++i) {
+        if (accounts[i].username == username) {
+            return static_cast<int>(i);
         }
     }
-    return false;
+    return -1;
 }
 
-AuthResult AccountManager::registerAccount(
-    const std::string& username,
-    const std::string& password,
-    const std::string& fullName,
-    const std::string& contact
-) {
+bool AccountManager::isUsernameTaken(const std::string& username) const {
+    return findAccountIndex(trim(username)) != -1;
+}
+
+AuthResult AccountManager::registerAccount(const std::string& username,
+                                           const std::string& password,
+                                           const std::string& fullName,
+                                           const std::string& contact) {
+    AuthResult result;
+
     std::string cleanUser = trim(username);
     std::string cleanName = trim(fullName);
     std::string cleanContact = trim(contact);
 
     if (cleanUser.empty() || password.empty() || cleanName.empty() || cleanContact.empty()) {
-        return {false, "All fields must be filled in.", {}};
-    }
-
-    if (containsDelimiter(cleanUser) || containsDelimiter(password) ||
-        containsDelimiter(cleanName) || containsDelimiter(cleanContact)) {
-        return {false, "Input cannot contain commas or new lines.", {}};
-    }
-
-    if (password.length() < 6) {
-        return {false, "Password must be at least 6 characters long.", {}};
+        result.success = false;
+        result.message = "All fields (username, password, full name, contact) are required.";
+        return result;
     }
 
     if (isUsernameTaken(cleanUser)) {
-        return {false, "Username is already taken.", {}};
+        result.success = false;
+        result.message = "Username is already taken.";
+        return result;
     }
 
     UserAccount newAccount;
@@ -142,34 +271,41 @@ AuthResult AccountManager::registerAccount(
     newAccount.isVerified = false;
 
     accounts.push_back(newAccount);
-
     if (!saveAccounts()) {
         accounts.pop_back();
-        return {false, "Failed to save account data to file.", {}};
+        result.success = false;
+        result.message = "Failed to save account data to JSON file.";
+        return result;
     }
 
     hasActiveSession = true;
     currentUser = newAccount;
 
-    return {true, "Registration successful.", newAccount};
+    result.success = true;
+    result.message = "Account registered successfully.";
+    result.user = newAccount;
+    return result;
 }
 
 AuthResult AccountManager::login(const std::string& username, const std::string& password) {
+    AuthResult result;
+
     std::string cleanUser = trim(username);
+    int idx = findAccountIndex(cleanUser);
 
-    if (cleanUser.empty() || password.empty()) {
-        return {false, "Username and password are required.", {}};
+    if (idx == -1 || accounts[idx].password != password) {
+        result.success = false;
+        result.message = "Invalid username or password.";
+        return result;
     }
 
-    for (const auto& acc : accounts) {
-        if (acc.username == cleanUser && acc.password == password) {
-            hasActiveSession = true;
-            currentUser = acc;
-            return {true, "Login successful.", acc};
-        }
-    }
+    hasActiveSession = true;
+    currentUser = accounts[idx];
 
-    return {false, "Invalid username or password.", {}};
+    result.success = true;
+    result.message = "Login successful.";
+    result.user = currentUser;
+    return result;
 }
 
 void AccountManager::logout() {
@@ -183,4 +319,22 @@ bool AccountManager::isLoggedIn() const {
 
 UserAccount AccountManager::getCurrentUser() const {
     return currentUser;
+}
+
+bool AccountManager::setVerified(const std::string& username, bool verified) {
+    int idx = findAccountIndex(trim(username));
+    if (idx == -1) {
+        return false;
+    }
+
+    accounts[idx].isVerified = verified;
+    if (hasActiveSession && currentUser.username == accounts[idx].username) {
+        currentUser.isVerified = verified;
+    }
+
+    return saveAccounts();
+}
+
+const std::vector<UserAccount>& AccountManager::getAllAccounts() const {
+    return accounts;
 }
